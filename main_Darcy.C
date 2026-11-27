@@ -47,6 +47,9 @@ public:
     static TimeStep dummy;
     return dummy;
   }
+
+  //! \brief Dummy method.
+  void setStopTime(bool) {}
 };
 
 
@@ -94,6 +97,9 @@ int runSimulator (char* infile, const DarcyArgs& args)
 
   if (!darcy.read(infile) || !solver.read(infile))
     return 1;
+
+  if (torder > 0 && args.stopTime > 0.0)
+    solver.setStopTime(args.stopTime);
 
   utl::profiler->stop("Model input");
 
@@ -147,6 +153,9 @@ int runCoupledSimulator (char* infile, const DarcyArgs& args)
   if (!darcy.read(infile) || !dcadv.read(infile) ||
       !schedule.read(infile) || !solver.read(infile))
     return 1;
+
+  if (torder > 0 && args.stopTime > 0.0)
+    solver.setStopTime(args.stopTime);
 
   utl::profiler->stop("Model input");
 
@@ -244,6 +253,7 @@ int runSimulator1 (char* infile, const DarcyArgs& args)
   \arg -nv \a nv : Number of visualization points per knot-span in v-direction
   \arg -nw \a nw : Number of visualization points per knot-span in w-direction
   \arg -hdf5 : Write primary and projected secondary solution to HDF5 file
+  \arg -stopTime \a t : Run simulation only up to the specified stop time
   \arg -2D : Use two-parametric simulation driver
   \arg -adap : Use adaptive simulation driver with LR-splines discretization
   \arg -compatible : Use a div-compatible mixed basis
@@ -258,14 +268,21 @@ int main (int argc, char** argv)
   IFEM::Init(argc,argv,"Darcy solver");
 
   DarcyArgs args;
-  char* infile = args.preParse(argc,argv);
+  char* infile = args.preParse(argc, argv, [argc,argv,&args](int& i) {
+                                 if (!strcmp(argv[i],"-stopTime") && i < argc-1)
+                                   args.stopTime = atof(argv[++i]);
+                                 else
+                                   return false;
+                                 return true;
+                               });
   if (!infile)
   {
     std::cout <<"usage: "<< argv[0]
               <<" <inputfile> [-dense|-spr|-superlu[<nt>]|-samg|-petsc]\n"
               <<"       [-lag|-spec|-LR] [-2D] [-nGauss <n>] [-hdf5]\n"
               <<"       [-vtf <format> [-nviz <nviz>] [-nu <nu>] [-nv <nv>]"
-              <<" [-nw <nw>]]\n       [-adap] [-compatible] [-piola]\n";
+              <<" [-nw <nw>]]\n       [-adap] [-compatible] [-piola]"
+              <<" [-stopTime <t>]\n";
     return 0;
   }
 

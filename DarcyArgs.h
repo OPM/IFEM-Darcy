@@ -31,6 +31,7 @@ class DarcyArgs : public SIMargsBase
 {
 public:
   TimeIntegration::Method timeMethod; //!< Time integration method to use
+  double stopTime = 0.0; //!< Stoppage time that overrides input file setting
   bool tracer = false; //!< Include a tracer field
   bool scheduled = false; //!< Update pressure on a schedule, separate adv. step
   bool usePiola = false; //!< Apply Piola mapping to a div-compatible flux

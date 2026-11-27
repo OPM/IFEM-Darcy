@@ -38,6 +38,9 @@ public:
     static TimeStep dummy;
     return dummy;
   }
+
+  //! \brief Dummy method.
+  void setStopTime(bool) {}
 };
 
 #endif
