@@ -34,6 +34,8 @@
 DarcyAdvection::DarcyAdvection (unsigned short int n, int torder)
   : DarcyBase(n), bdf(torder)
 {
+  symmAlgDiffusion = robinConditions = false;
+
   this->registerVector("solution",&sVec);
   this->registerVector("pressure",&pVec);
 }
@@ -71,6 +73,21 @@ bool DarcyAdvection::parse (const tinyxml2::XMLElement* elem)
     if (src)
       source.reset(src);
   }
+  else if (!strcasecmp(elem->Value(),"symmalgdiffusion"))
+  {
+    symmAlgDiffusion = true;
+    IFEM::cout <<"\tUsing symmetric algebraic diffusion"<< std::endl;
+  }
+  else if (!strncasecmp(elem->Value(),"skip2ndary",10))
+    no2ndarySol = true;
+  else if (!strcasecmp(elem->Value(),"boundaryconditions"))
+  {
+    for (const tinyxml2::XMLElement* child = elem->FirstChildElement();
+         child; child = child->NextSiblingElement())
+      if (!strcasecmp(child->Value(),"robin"))
+        robinConditions = true;
+    return false;
+  }
   else
     return this->DarcyBase::parse(elem);
 
@@ -78,10 +95,32 @@ bool DarcyAdvection::parse (const tinyxml2::XMLElement* elem)
 }
 
 
+LocalIntegral* DarcyAdvection::getLocalIntegral (size_t nen, size_t,
+                                                 bool neumann) const
+{
+  ElmMats* result = new ElmMats(robinConditions || !neumann);
+
+  result->rhsOnly = !calcMats || m_mode >= SIM::RHS_ONLY;
+  if (neumann && !robinConditions)
+    result->rhsOnly = true;
+
+  size_t nLHS = symmAlgDiffusion && !neumann ? 2 : 1;
+  result->resize(neumann && !robinConditions ? 0 : nLHS,
+                 neumann &&  robinConditions ? 0 : 1);
+  result->redim(nen);
+
+  return result;
+}
+
+
 bool DarcyAdvection::evalInt (LocalIntegral& elmInt, const FiniteElement& fe,
                               const TimeDomain& time, const Vec3& X) const
 {
   using Weak = EqualOrderOperators::Weak;
+
+#if INT_DEBUG > 3
+  std::cout <<"DarcyAdvection::evalInt("<< fe.iel <<", "<< X <<"):";
+#endif
 
   ElmMats& elMat = static_cast<ElmMats&>(elmInt);
 
@@ -91,33 +130,119 @@ bool DarcyAdvection::evalInt (LocalIntegral& elmInt, const FiniteElement& fe,
     if (!this->darcyFlux(qVec,elmInt.vec.front(),fe,X))
       return false;
 
-    Vec3 q(qVec);
+    const Vec3 q(qVec);
+#if INT_DEBUG > 3
+    std::cout <<" q = "<< q;
+#endif
     Matrix Dmat;
     if (mat->getDispersivity(Dmat,nsd,X,q))
-      Weak::LaplacianCoeff(elMat.A.front(), Dmat, fe);
+      Weak::LaplacianCoeff(elMat.A.back(), Dmat, fe);
     else if (double D = mat->getDispersivity(X); D > 0.0)
-      Weak::Laplacian(elMat.A.front(), fe, D);
+      Weak::Laplacian(elMat.A.back(), fe, D);
     else
-      Weak::LaplacianCoeff(elMat.A.front(), mat->getDispersivity(), fe);
+      Weak::LaplacianCoeff(elMat.A.back(), mat->getDispersivity(), fe);
 
-    Weak::Advection(elMat.A.front(), fe, q, 1.0, WeakOperators::CONSERVATIVE);
+    Weak::Advection(elMat.A.back(), fe, q, 1.0, WeakOperators::CONSERVATIVE);
   }
 
   if (source)
-    Weak::Source(elMat.b.front(), fe, (*source)(X), 1);
+  {
+    const double src = (*source)(X);
+#if INT_DEBUG > 3
+    std::cout <<" src = "<< src;
+#endif
+    Weak::Source(elMat.b.front(), fe, src);
+  }
 
   if (bdf.getActualOrder() > 0)
   {
-    const double phi = mat->getPorosity(X);
+    const double phidt = mat->getPorosity(X) / time.dt;
 
     double c = 0.0;
     for (int t = 1; t <= bdf.getOrder(); t++)
-      c -= elmInt.vec[t].dot(fe.N) * phi * bdf[t] / time.dt;
+      c -= elmInt.vec[t].dot(fe.N) * phidt*bdf[t];
+#if INT_DEBUG > 3
+    std::cout <<" c = "<< c <<" c0 = phi*bdf0/dt = "<< phidt*bdf[0];
+#endif
 
     Weak::Source(elMat.b.front(), fe, c, 1);
     if (!elMat.A.empty() && calcMats)
-      Weak::Mass(elMat.A.front(), fe, phi*bdf[0] / time.dt);
+      Weak::Mass(elMat.A.front(), fe, phidt*bdf[0]);
   }
+#if INT_DEBUG > 3
+  std::cout << std::endl;
+#endif
+
+  return true;
+}
+
+
+bool DarcyAdvection::evalBou (LocalIntegral& elmInt, const FiniteElement& fe,
+                              const Vec3& X, const Vec3& normal) const
+{
+  if (!robinConditions) return false;
+
+  ElmMats& elMat = static_cast<ElmMats&>(elmInt);
+
+  if (!elMat.A.empty() && calcMats)
+  {
+    Vector qVec(nsd);
+    if (!this->darcyFlux(qVec,elmInt.vec.front(),fe,X))
+      return false;
+
+    if (const double splus = qVec.dot(normal.ptr(),nsd); splus > 0.0)
+    {
+#if INT_DEBUG > 3
+      std::cout <<"DarcyAdvection::evalBou("<< X <<", "<< normal <<"):"
+                <<" Normal flux = "<< splus << std::endl;
+#endif
+      EqualOrderOperators::Weak::Mass(elMat.A.front(), fe, splus);
+    }
+  }
+
+  return true;
+}
+
+
+namespace
+{
+  //! \brief Remove off-diagonal entries in T by symmetric algebraic diffusion.
+  Matrix& algDiffSymmetrize (Matrix& T)
+  {
+    Matrix D(T.rows(),T.cols());
+    for (size_t i = 1; i <= T.rows(); i++)
+      for (size_t j = 1; j <= T.cols(); j++)
+        if (j != i)
+          if (const double wij = std::max(T(i,j),T(j,i)); wij > 0.0)
+          {
+            D(i,i) += wij;
+            D(i,j) = -wij;
+          }
+
+    return T.add(D);
+  }
+}
+
+
+bool DarcyAdvection::finalizeElement (LocalIntegral& elmInt,
+                                      const FiniteElement& fe,
+                                      const TimeDomain& time, size_t iGP)
+{
+  if (symmAlgDiffusion && calcMats)
+    if (ElmMats& elMat = static_cast<ElmMats&>(elmInt); !elMat.A.empty())
+      elMat.A.front().add(algDiffSymmetrize(elMat.A.back()));
+
+  return this->DarcyBase::finalizeElement(elmInt,fe,time,iGP);
+}
+
+
+bool DarcyAdvection::finalizeElementBou (LocalIntegral& elmInt,
+                                         const FiniteElement& fe,
+                                         const TimeDomain& time)
+{
+  if (symmAlgDiffusion && robinConditions && calcMats)
+    if (ElmMats& elMat = static_cast<ElmMats&>(elmInt); !elMat.A.empty())
+      algDiffSymmetrize(elMat.A.front());
 
   return true;
 }
