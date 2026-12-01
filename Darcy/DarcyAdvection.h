@@ -46,6 +46,13 @@ public:
   //! \brief Returns order of time integration.
   int getOrder() const override { return bdf.getActualOrder(); }
 
+  using DarcyBase::getLocalIntegral;
+  //! \brief Returns a local integral contribution object for given element.
+  //! \param[in] nen Number of nodes on element
+  //! \param[in] neumann Whether or not we are assembling Neumann BCs
+  LocalIntegral* getLocalIntegral(size_t nen, size_t,
+                                  bool neumann) const override;
+
   using DarcyBase::evalInt;
   //! \brief Evaluates the integrand at an interior point.
   //! \param elmInt The local integral object to receive the contributions
@@ -54,6 +61,24 @@ public:
   //! \param[in] X Cartesian coordinates of current integration point
   bool evalInt(LocalIntegral& elmInt, const FiniteElement& fe,
                const TimeDomain& time, const Vec3& X) const override;
+
+  using DarcyBase::evalBou;
+  //! \brief Evaluates the integrand at a boundary point.
+  //! \param elmInt The local integral object to receive the contributions
+  //! \param[in] fe Finite element data of current integration point
+  //! \param[in] X Cartesian coordinates of current integration point
+  //! \param[in] normal Boundary normal vector at current integration point
+  bool evalBou(LocalIntegral& elmInt, const FiniteElement& fe,
+               const Vec3& X, const Vec3& normal) const override;
+
+  using DarcyBase::finalizeElement;
+  //! \brief Finalizes the element quantities after the numerical integration.
+  //! \param elmInt The local integral object to receive the contributions
+  //! \param[in] fe Nodal and integration point data for current element
+  //! \param[in] time Time stepping parameters
+  //! \param[in] iGP Global integration point counter of first point in element
+  bool finalizeElement(LocalIntegral& elmInt, const FiniteElement& fe,
+                       const TimeDomain& time, size_t iGP) override;
 
   //! \brief Evaluates the Darcy flux in a point.
   //! \param qVec Resulting Darcy flux vector
@@ -111,6 +136,10 @@ protected:
   Vector                    pVec;   //!< Pressure values
 
   TimeIntegration::BDF bdf; //!< Time integration parameters
+
+private:
+  bool symmAlgDiffusion; //!< If \e true, remove positive off-diagonal terms
+  bool robinConditions;  //!< If \e true, Robin conditions are defined
 
   friend class DarcyAdvectionNorm;
 };
