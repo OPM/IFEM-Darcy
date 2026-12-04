@@ -155,6 +155,9 @@ protected:
   GlobalIntegral* reacInt; //!< Reaction-forces-only integral
 
   bool fluxOnly; //!< If \e true, output Darcy flux only as 2ndary solution
+  double patm;   //!< Atmospherical pressure (for reduced pressure calculation)
+  double rho0;   //!< Clear water density (for reduced pressure calculation)
+  double zs;     //!< Water surface height (for reduced pressure calculation)
 
 public:
   char extEner; //!< If \e true, external energy is to be computed

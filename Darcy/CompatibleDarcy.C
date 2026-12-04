@@ -161,6 +161,10 @@ bool CompatibleDarcy::evalIntMx (LocalIntegral& elmInt,
   using PiolaOps      = PiolaOperators::Weak;
   using ScalarOps     = EqualOrderOperators::Weak;
 
+#if INT_DEBUG > 3
+  std::cout <<"CompatibleDarcy::evalIntMx("<< fe.iel <<", "<< X <<"):";
+#endif
+
   ElmMats& elMat = static_cast<ElmMats&>(elmInt);
 
   if (!elMat.A.empty() && calcMats)
@@ -170,6 +174,9 @@ bool CompatibleDarcy::evalIntMx (LocalIntegral& elmInt,
     {
       if (!this->getInvPermeability(X,Kinv))
         return false;
+#if INT_DEBUG > 3
+      std::cout <<"\n  Inverse K-matrix:"<< Kinv;
+#endif
       if (!PiolaOps::MassCoeff(elMat.A, Kinv, fe, fluxMatIdx))
         return false;
     }
@@ -179,12 +186,18 @@ bool CompatibleDarcy::evalIntMx (LocalIntegral& elmInt,
       if (Kinv.inverse() <= 0.0)
         return false;
       const double mu = mat->getViscosity();
+#if INT_DEBUG > 3
+      std::cout <<" mu = "<< mu <<"\n  Inverse K-matrix:"<< Kinv;
+#endif
       CompatibleOps::MassCoeff(elMat.A, Kinv, fe, fluxMatIdx, mu);
     }
     else
     {
       const double mu = mat->getViscosity();
       const Vec3 K = mat->getPermeability(X);
+#if INT_DEBUG > 3
+      std::cout <<" mu = "<< mu <<" K = "<< K;
+#endif
       for (unsigned short int i = 0; i < nsd; ++i)
         if (K[i] > 0.0)
           ScalarOps::Mass(elMat.A[fluxDiagIdx[i]], fe, mu/K[i], 1+i);
@@ -209,6 +222,9 @@ bool CompatibleDarcy::evalIntMx (LocalIntegral& elmInt,
   if (!body.isZero())
   {
     body *= this->getDensity(fe);
+#if INT_DEBUG > 3
+    std::cout <<"  bf = "<< body;
+#endif
     if (usePiola)
       PiolaOps::Source(elMat.b, fe, body, { Fqx, Fqy, Fqz }, 1.0);
     else
@@ -218,11 +234,17 @@ bool CompatibleDarcy::evalIntMx (LocalIntegral& elmInt,
   if (source)
   {
     const double f = (*source)(X);
+#if INT_DEBUG > 3
+    std::cout <<"  source = "<< f;
+#endif
     ScalarOps::Source(elMat.b[Fp], fe, f, 1, scalarBasis);
     if (!elMat.c.empty())
       elMat.c.front() += f*fe.detJxW;
   }
 
+#if INT_DEBUG > 3
+  std::cout << std::endl;
+#endif
   return true;
 }
 
@@ -243,6 +265,10 @@ bool CompatibleDarcy::evalBouMx (LocalIntegral& elmInt,
     std::cerr <<" *** CompatibleDarcy::evalBouMx: No fluxes."<< std::endl;
     return false;
   }
+#if INT_DEBUG > 3
+  std::cout <<"CompatibleDarcy::evalBouMx("<< fe.iel <<", "<< X <<", "<< normal
+            <<"): flux = "<< fluxVec << std::endl;
+#endif
 
   if (usePiola)
     PiolaOperators::Weak::Source(static_cast<ElmMats&>(elmInt).b,
@@ -260,14 +286,14 @@ bool CompatibleDarcy::evalSol (Vector& s, const MxFiniteElement& fe,
                                const UintVec& basis_sizes) const
 {
   s.clear();
-  if (fluxOnly)
-  {
-    Vectors eV;
+
+  Vectors eV;
+  if (fluxOnly || patm > 0.0 || rho0 > 0.0)
     if (!this->getElementSol(MNPC,elem_sizes,basis_sizes,eV))
       return false;
 
+  if (fluxOnly)
     return this->darcyFlux(s,eV,fe);
-  }
   else
     s.reserve(2+nsd);
 
@@ -280,6 +306,14 @@ bool CompatibleDarcy::evalSol (Vector& s, const MxFiniteElement& fe,
   {
     const Vec3 K = mat->getPermeability(X);
     s.push_back(K.ptr(), K.ptr()+nsd);
+  }
+
+  if (patm > 0.0 || rho0 > 0.0)
+  {
+    double pi = eV[nsd].dot(fe.basis(nsd+1)) - patm;
+    if (rho0 > 0)
+      pi -= rho0*(gravity.length()*zs + (gravity*X));
+    s.push_back(pi);
   }
 
   return true;
@@ -469,6 +503,10 @@ bool CompatibleDarcyNorm::evalBouMx (LocalIntegral& elmInt,
   const size_t nsd = problem.getNoSpaceDim();
   const double flux = problem.getFlux(X,normal);
   const double ph = elmInt.vec[nsd].dot(fe.basis(nsd+1));
+#if INT_DEBUG > 3
+  std::cout <<"CompatibleDarcyNorm::evalBouMx("<< fe.iel <<", "<< X
+            <<", "<< normal <<"): flux = "<< flux <<" ph = "<< ph << std::endl;
+#endif
 
   // Integrate the external energy (h,p^h)
   ElmNorm& pnorm = static_cast<ElmNorm&>(elmInt);

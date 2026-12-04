@@ -43,6 +43,7 @@ Darcy::Darcy (unsigned short int n) : DarcyBase(n)
   tflux = nullptr;
   reacInt = nullptr;
   extEner = fluxOnly = false;
+  patm = rho0 = zs = 0.0;
 }
 
 
@@ -60,6 +61,13 @@ bool Darcy::parse (const tinyxml2::XMLElement* elem)
     sourceType = 'a';
   else if ((input = utl::getValue(elem,"source_c")))
     sourceType = 'c';
+  else if ((input = utl::getValue(elem,"water_level")))
+  {
+    if (utl::getAttribute(elem,"rho_w",rho0) |
+        utl::getAttribute(elem,"p_atm",patm))
+      IFEM::cout <<"\tWater level: "<< (zs = atof(input))
+                 <<", rho_0 = "<< rho0 <<", p_atm = "<< patm << std::endl;
+  }
   else if (!strcasecmp(elem->Value(),"reactions"))
     extEner = 'R';
   else
@@ -293,6 +301,14 @@ bool Darcy::evalSol2 (Vector& s, const Vectors& eV,
     s.push_back(K.ptr(),K.ptr()+nsd);
   }
 
+  if (patm > 0.0 || rho0 > 0.0)
+  {
+    double pi = this->pressure(eV,fe) - patm;
+    if (rho0 > 0.0)
+      pi -= rho0*(gravity.length()*zs + (gravity*X));
+    s.push_back(pi);
+  }
+
   return true;
 }
 
@@ -337,6 +353,8 @@ size_t Darcy::getNoFields (int fld) const
     ++nField;
   if (mat->isPorosityFunc())
     ++nField;
+  if (patm > 0.0 || rho0 > 0.0)
+    ++nField;
 
   return nField;
 }
@@ -360,11 +378,16 @@ std::string Darcy::getField2Name (size_t i, const char* prefix) const
     ++i;
   if (!mat->isPorosityFunc() && i > 3)
     ++i;
+  if (!mat->isPermeabilityFunc() && i > 4)
+    i += 3;
+  else if (nsd == 2 && i > 6)
+    ++i;
 
-  static const char* s[8] = { "v_x", "v_y", "v_z",
+  static const char* s[9] = { "v_x", "v_y", "v_z",
                               "source",
                               "porosity",
-                              "perm_x", "perm_y", "perm_z" };
+                              "perm_x", "perm_y", "perm_z",
+                              "reduced pressure (pi)" };
 
   if (!prefix) return s[i];
 
