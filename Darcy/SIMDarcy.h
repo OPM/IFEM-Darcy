@@ -201,6 +201,7 @@ private:
   int    maxCycle = -1;   //!< Max number of sub-iterations
   double cycleTol = 1e-6; //!< Convergence tolerance in sub-iterations
   double lastTime = -1.0; //!< Time of the last solution norm computation
+  double flxScale = 1.0;  //!< Numerical scaling for flux components when mixed
 
   bool newTangent  = true;  //!< True to assemble element matrices
   bool newSolution = false; //!< True if a new solution has been computed

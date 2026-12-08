@@ -34,6 +34,7 @@ CompatibleDarcy::CompatibleDarcy (unsigned short int n, bool piola) : Darcy(n)
   Darcy::pp = pp;
   scalarBasis = n+1;
   usePiola = piola;
+  fluxScale = 1.0;
 }
 
 
@@ -277,6 +278,24 @@ bool CompatibleDarcy::evalBouMx (LocalIntegral& elmInt,
     CompatibleOperators::Weak::Source(static_cast<ElmMats&>(elmInt).b,
                                       fe,fluxVec,{ Fqx, Fqy, Fqz });
   return true;
+}
+
+
+bool CompatibleDarcy::finalizeElement (LocalIntegral& elmInt,
+                                       const FiniteElement& fe,
+                                       const TimeDomain& time, size_t iGP)
+{
+  if (fluxScale > 0.0 && fluxScale < 1.0)
+  {
+    ElmMats& elMat = static_cast<ElmMats&>(elmInt);
+    if (calcMats)
+      for (int idx : { qxqx, qxqy, qxqz, qyqx, qyqy, qyqz, qzqx, qzqy, qzqz })
+        if (!elMat.A[idx].empty())
+          elMat.A[idx].multiply(fluxScale);
+    elMat.b[Fp] /= fluxScale;
+  }
+
+  return this->Darcy::finalizeElement(elmInt,fe,time,iGP);
 }
 
 

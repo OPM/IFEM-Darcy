@@ -48,6 +48,9 @@ public:
   //! \brief Returns the integrand flags.
   int getIntegrandType() const override;
 
+  //! \brief Assigns a value to #fluxScale.
+  void setFluxScale(double sf) { fluxScale = sf; }
+
   using Darcy::getLocalIntegral;
   //! \brief Returns a mixed local integral container.
   LocalIntegral* getLocalIntegral(const UintVec& nen,
@@ -78,6 +81,11 @@ public:
                const Vec3& X, const IntVec& MNPC,
                const UintVec& elem_sizes,
                const UintVec& basis_sizes) const override;
+
+  using Darcy::finalizeElement;
+  //! \brief Finalizes the element quantities after the numerical integration.
+  bool finalizeElement(LocalIntegral& elmInt, const FiniteElement& fe,
+                       const TimeDomain& time, size_t iGP) override;
 
   //! \brief Returns the number of primary/secondary fields.
   size_t getNoFields(int fld) const override;
@@ -115,6 +123,7 @@ protected:
 private:
   size_t scalarBasis; //!< Index of basis used for pressure
   bool   usePiola;    //!< Whether or not to apply Piola mapping to the flux
+  double fluxScale;   //!< Scaling factor for the flux DOFs
 };
 
 

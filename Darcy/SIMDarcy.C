@@ -19,6 +19,7 @@
 #include "DataExporter.h"
 #include "IFEM.h"
 #include "Profiler.h"
+#include "SAM.h"
 #include "SIM1D.h"
 #include "SIM2D.h"
 #include "SIM3D.h"
@@ -80,6 +81,14 @@ bool SIMDarcy<Dim>::parse (const tinyxml2::XMLElement* elem)
                <<" caching of element matrices."<< std::endl;
     drc.lCache(useCache);
   }
+
+  if (this->mixedProblem() && utl::getAttribute(elem,"flux_scale",flxScale))
+    if (CompatibleDarcy* p = dynamic_cast<CompatibleDarcy*>(Dim::myProblem); p)
+    {
+      p->setFluxScale(flxScale);
+      IFEM::cout <<"\tNumerical scaling for Darcy flux: "
+                 << flxScale << std::endl;
+    }
 
   bool gotMaterialData = false;
   DarcyMaterial defaultMaterial;
@@ -464,7 +473,16 @@ bool SIMDarcy<Dim>::solveSystem (Vector& psol, int printSol, double* rCond,
 {
   if (!this->Dim::solveSystem(psol,printSol,rCond,compName,idxRHS))
     return false;
-  else if (idxRHS > 0 || !this->haveReactions() || drc.extEner != 'R')
+
+  if (this->mixedProblem() && flxScale > 0.0 && flxScale < 1.0)
+  {
+    Dim::mySam->scaleVec(psol,flxScale,'D');
+    Dim::mySam->scaleVec(psol,flxScale,'P');
+    if constexpr (Dim::dimension == 3)
+      Dim::mySam->scaleVec(psol,flxScale,'Q');
+  }
+
+  if (idxRHS > 0 || !this->haveReactions() || drc.extEner != 'R')
     return true;
 
   // Assemble the reaction forces. Strictly, we only need to assemble those
