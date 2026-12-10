@@ -254,7 +254,7 @@ bool DarcyMaterial::getDispersivity (Matrix& A, size_t n,
 
 double DarcyMaterial::getDensity (double c) const
 {
-  double rho = density ? (*density)(c) : 1.0;
+  double rho = density ? (*density)(c) : 0.0;
   if (rho >= 0.0) return rho;
 
 #ifdef INT_DEBUG
