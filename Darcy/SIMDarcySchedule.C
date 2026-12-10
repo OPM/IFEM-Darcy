@@ -34,7 +34,10 @@ bool SIMDarcySchedule<Dim>::solveStep (TimeStep& tp, bool)
   bool newTangent = false;
   bool pressureOk = true;
   if (tp.step == 1 || schedule.empty())
+  {
     newTangent = pressureOk = this->S1.solveStep(tp);
+    while (schit != schedule.end() && *schit <= tp.time.t) ++schit;
+  }
   else if (schit != schedule.end() && tp.time.t >= *schit)
   {
     IFEM::cout <<"\n * Scheduled pressure change at time "<< *schit
