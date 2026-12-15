@@ -42,7 +42,7 @@ Darcy::Darcy (unsigned short int n) : DarcyBase(n)
   vflux = nullptr;
   tflux = nullptr;
   reacInt = nullptr;
-  extEner = fluxOnly = false;
+  extEner = fluxOnly = no2ndarySol = false;
   patm = rho0 = zs = 0.0;
 }
 
@@ -70,6 +70,11 @@ bool Darcy::parse (const tinyxml2::XMLElement* elem)
   }
   else if (!strcasecmp(elem->Value(),"reactions"))
     extEner = 'R';
+  else if (!strncasecmp(elem->Value(),"skip2ndary",10))
+  {
+    no2ndarySol = true;
+    IFEM::cout <<"\tSuppress output of secondary variables"<< std::endl;
+  }
   else
     return this->DarcyBase::parse(elem);
 
@@ -284,7 +289,10 @@ bool Darcy::evalSol2 (Vector& s, const Vectors& eV,
                       const FiniteElement& fe, const Vec3& X) const
 {
   s.clear();
-  s.reserve(2+2*nsd);
+  if (no2ndarySol && !fluxOnly)
+    return true;
+
+  s.reserve(fluxOnly ? nsd : 2+2*nsd);
   if (!this->darcyFlux(s,eV,fe,X))
     return false;
   else if (fluxOnly)
@@ -343,10 +351,10 @@ size_t Darcy::getNoFields (int fld) const
 {
   if (fld < 2)
     return 1;
-  else if (!mat)
-    return 0;
-  else if (fluxOnly)
+  else if (fluxOnly && mat)
     return nsd;
+  else if (no2ndarySol || !mat)
+    return 0;
 
   size_t nField = nsd*(mat->isPermeabilityFunc() ? 2 : 1);
   if (source)
@@ -372,16 +380,16 @@ std::string Darcy::getField2Name (size_t i, const char* prefix) const
 {
   if (i >= this->Darcy::getNoFields(2)) return "";
 
-  if (nsd == 2 && i > 1)
-    ++i;
+  if (nsd <= 2 && i >= nsd)
+    i += 3-nsd;
   if (!source && i > 2)
     ++i;
   if (!mat->isPorosityFunc() && i > 3)
     ++i;
   if (!mat->isPermeabilityFunc() && i > 4)
     i += 3;
-  else if (nsd == 2 && i > 6)
-    ++i;
+  else if (nsd <= 2 && i >= static_cast<size_t>(5+nsd))
+    i += 3-nsd;
 
   static const char* s[9] = { "v_x", "v_y", "v_z",
                               "source",

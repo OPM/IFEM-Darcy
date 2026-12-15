@@ -99,7 +99,7 @@ void SIMDarcyAdvection<Dim>::registerFields (DataExporter& exporter)
 {
   int results = DataExporter::PRIMARY;
 
-  if (!Dim::opt.pSolOnly)
+  if (!Dim::opt.pSolOnly && Dim::myProblem->getNoFields(2) > 0)
     results |= DataExporter::SECONDARY;
 
   if (Dim::opt.saveNorms)

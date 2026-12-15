@@ -159,6 +159,8 @@ protected:
   double rho0;   //!< Clear water density (for reduced pressure calculation)
   double zs;     //!< Water surface height (for reduced pressure calculation)
 
+  bool no2ndarySol; //!< If \e true, skip secondary solution output
+
 public:
   char extEner; //!< If \e true, external energy is to be computed
 };

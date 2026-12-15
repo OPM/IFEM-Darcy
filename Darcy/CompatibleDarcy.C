@@ -305,6 +305,8 @@ bool CompatibleDarcy::evalSol (Vector& s, const MxFiniteElement& fe,
                                const UintVec& basis_sizes) const
 {
   s.clear();
+  if (no2ndarySol && !fluxOnly)
+    return true;
 
   Vectors eV;
   if (fluxOnly || patm > 0.0 || rho0 > 0.0)
@@ -399,6 +401,8 @@ size_t CompatibleDarcy::getNoFields (int fld) const
     return npv;
   else if (fluxOnly)
     return nsd;
+  else if (no2ndarySol)
+    return 0;
 
   if (size_t nfl = this->Darcy::getNoFields(fld); nfl > nsd)
     return nfl-nsd;

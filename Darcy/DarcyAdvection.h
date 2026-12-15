@@ -149,6 +149,7 @@ protected:
 private:
   bool symmAlgDiffusion; //!< If \e true, remove positive off-diagonal terms
   bool robinConditions;  //!< If \e true, Robin conditions are defined
+  bool no2ndarySol;      //!< If \e true, skip secondary solution output
 
   friend class DarcyAdvectionNorm;
 };

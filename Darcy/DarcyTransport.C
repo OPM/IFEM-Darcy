@@ -191,12 +191,14 @@ bool DarcyTransport::evalSol (Vector& s, const FiniteElement& fe,
                               const std::vector<int>& MNPC) const
 {
   s.clear();
-  s.reserve(3+3*nsd);
+  if (no2ndarySol && !fluxOnly)
+    return true;
 
   Vectors eV;
   if (!this->getElementSol(MNPC,eV))
     return false;
 
+  s.reserve(fluxOnly ? nsd : 3+3*nsd);
   if (!this->darcyFlux(s,eV,fe,X))
     return false;
   else if (fluxOnly)
@@ -226,10 +228,10 @@ size_t DarcyTransport::getNoFields (int fld) const
 {
   if (fld < 2)
     return 2;
-  else if (!mat)
-    return 0;
-  else if (fluxOnly)
+  else if (fluxOnly && mat)
     return nsd;
+  else if (no2ndarySol || !mat)
+    return 0;
 
   size_t nField = nsd*(mat->isPermeabilityFunc() ? 3 : 2);
   if (source)
@@ -262,10 +264,10 @@ std::string DarcyTransport::getField2Name (size_t i, const char* prefix) const
 {
   if (i >= this->DarcyTransport::getNoFields(2)) return "";
 
-  if (nsd == 2 && i > 1)
-    ++i;
-  if (nsd == 2 && i > 4)
-    ++i;
+  if (nsd <= 2 && i >= nsd)
+    i += 3-nsd;
+  if (nsd <= 2 && i >= static_cast<size_t>(3+nsd))
+    i += 3-nsd;
   if (!source && i > 5)
     ++i;
   if (!sourceC && i > 6)

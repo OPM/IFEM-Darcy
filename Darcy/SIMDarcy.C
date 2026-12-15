@@ -203,7 +203,7 @@ void SIMDarcy<Dim>::registerFields (DataExporter& exporter)
 {
   int results = DataExporter::PRIMARY;
 
-  if (!Dim::opt.pSolOnly)
+  if (!Dim::opt.pSolOnly && Dim::myProblem->getNoFields(2) > 0)
     results |= DataExporter::SECONDARY;
 
   if (Dim::opt.saveNorms)
@@ -290,8 +290,10 @@ bool SIMDarcy<Dim>::init ()
 
   if (mVec.empty())
     mVec.emplace_back();
-  if (mVec.size() == 1)
-    drc.setMaterial(mVec.front());
+
+  // Always set material pointer, also when multiple material regions.
+  // In case of HDF5-output of secondary variables is requested.
+  drc.setMaterial(mVec.front());
 
   return true;
 }

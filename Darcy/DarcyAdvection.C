@@ -34,7 +34,7 @@
 DarcyAdvection::DarcyAdvection (unsigned short int n, int torder)
   : DarcyBase(n), bdf(torder)
 {
-  symmAlgDiffusion = robinConditions = false;
+  symmAlgDiffusion = robinConditions = no2ndarySol = false;
 
   this->registerVector("solution",&sVec);
   this->registerVector("pressure",&pVec);
@@ -79,7 +79,10 @@ bool DarcyAdvection::parse (const tinyxml2::XMLElement* elem)
     IFEM::cout <<"\tUsing symmetric algebraic diffusion"<< std::endl;
   }
   else if (!strncasecmp(elem->Value(),"skip2ndary",10))
+  {
     no2ndarySol = true;
+    IFEM::cout <<"\tSuppress output of secondary variables"<< std::endl;
+  }
   else if (!strcasecmp(elem->Value(),"boundaryconditions"))
   {
     for (const tinyxml2::XMLElement* child = elem->FirstChildElement();
@@ -319,6 +322,8 @@ size_t DarcyAdvection::getNoFields (int fld) const
 {
   if (fld < 2)
     return 1;
+  else if (no2ndarySol)
+    return 0;
 
   return source ? nsd+1 : nsd;
 }
@@ -354,6 +359,9 @@ bool DarcyAdvection::evalSol2 (Vector& s, const Vectors& eV,
                                const FiniteElement& fe, const Vec3& X) const
 {
   s.clear();
+  if (no2ndarySol)
+    return true;
+
   s.reserve(1+nsd);
   if (source)
     s.push_back((*source)(X));
