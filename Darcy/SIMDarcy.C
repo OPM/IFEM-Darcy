@@ -90,13 +90,22 @@ bool SIMDarcy<Dim>::parse (const tinyxml2::XMLElement* elem)
                  << flxScale << std::endl;
     }
 
+  bool ok = true;
   bool gotMaterialData = false;
   DarcyMaterial defaultMaterial;
   if (mVec.empty()) mVec.reserve(1);
 
-  for (const tinyxml2::XMLElement* child = elem->FirstChildElement();
-       child; child = child->NextSiblingElement())
-    if (!strcasecmp(child->Value(),"materialdata")) {
+  // Need to parse the geometry tag first,
+  // if specified within the <darcy> context
+  const tinyxml2::XMLElement* child = elem->FirstChildElement("geometry");
+  if (child)
+    ok = this->Dim::parse(child);
+
+  for (child = elem->FirstChildElement(); child;
+       child = child->NextSiblingElement())
+    if (!strcasecmp(child->Value(),"geometry"))
+      continue;
+    else if (!strcasecmp(child->Value(),"materialdata")) {
       IFEM::cout <<"\tMaterial data with code "
                  << this->parseMaterialSet(child,mVec.size()) <<":\n";
       mVec.emplace_back(child);
@@ -123,12 +132,11 @@ bool SIMDarcy<Dim>::parse (const tinyxml2::XMLElement* elem)
       IFEM::cout <<"\n\ttol = "<< cycleTol <<" max = "<< maxCycle << std::endl;
     }
     else if (!Dim::myProblem->parse(child))
-      this->Dim::parse(child);
+      ok &= this->Dim::parse(child);
 
   if (gotMaterialData && mVec.empty())
     mVec.push_back(std::move(defaultMaterial));
 
-  bool ok = true;
   for (const DarcyMaterial& mat : mVec)
     if (mat.getViscosity() < 0.0)
       ok = false;

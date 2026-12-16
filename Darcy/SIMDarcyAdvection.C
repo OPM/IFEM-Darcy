@@ -52,13 +52,23 @@ bool SIMDarcyAdvection<Dim>::parse (const tinyxml2::XMLElement* elem)
     drc.lCache(useCache);
   }
 
+  bool ok = true;
   bool gotMaterialData = false;
   DarcyMaterial defaultMaterial;
   if (mVec.empty()) mVec.reserve(1);
 
-  const tinyxml2::XMLElement* child = elem->FirstChildElement();
-  for (; child; child = child->NextSiblingElement())
-    if (!strcasecmp(child->Value(),"materialdata")) {
+  // Need to parse the geometry tag first,
+  // if specified within the <darcyadvection> context
+  const tinyxml2::XMLElement* child = elem->FirstChildElement("geometry");
+  if (!darcyContext && child)
+    ok = this->Dim::parse(child);
+
+  for (child = elem->FirstChildElement(); child;
+       child = child->NextSiblingElement())
+    if (!strcasecmp(child->Value(),"geometry"))
+      continue;
+
+    else if (!strcasecmp(child->Value(),"materialdata")) {
       IFEM::cout <<"\tMaterial data with code "
                  << this->parseMaterialSet(child,mVec.size()) <<":\n";
       mVec.emplace_back(child);
@@ -68,15 +78,16 @@ bool SIMDarcyAdvection<Dim>::parse (const tinyxml2::XMLElement* elem)
 
     else if (!strcasecmp(child->Value(),"gravity") ||
              !strcasecmp(child->Value(),"bodyforce") || !darcyContext)
+    {
       // Gravity, body force and material properties may also be parsed
       // from the <darcy> context, but nothing else
       if (!Dim::myProblem->parse(child))
-        this->Dim::parse(child);
+        ok &= this->Dim::parse(child);
+    }
 
   if (gotMaterialData && mVec.empty())
     mVec.push_back(std::move(defaultMaterial));
 
-  bool ok = true;
   for (const DarcyMaterial& mat : mVec)
     if (mat.getViscosity() < 0.0)
       ok = false;
