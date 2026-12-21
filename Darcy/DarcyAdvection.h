@@ -62,6 +62,15 @@ public:
   bool evalInt(LocalIntegral& elmInt, const FiniteElement& fe,
                const TimeDomain& time, const Vec3& X) const override;
 
+  using DarcyBase::evalIntMx;
+  //! \brief Evaluates the integrand at an interior point (mixed/low-order).
+  //! \param elmInt The local integral object to receive the contributions
+  //! \param[in] fe Finite element data of current integration point
+  //! \param[in] time Time stepping parameters
+  //! \param[in] X Cartesian coordinates of current integration point
+  bool evalIntMx(LocalIntegral& elmInt, const MxFiniteElement& fe,
+                 const TimeDomain& time, const Vec3& X) const override;
+
   using DarcyBase::evalBou;
   //! \brief Evaluates the integrand at a boundary point.
   //! \param elmInt The local integral object to receive the contributions
@@ -70,6 +79,16 @@ public:
   //! \param[in] normal Boundary normal vector at current integration point
   bool evalBou(LocalIntegral& elmInt, const FiniteElement& fe,
                const Vec3& X, const Vec3& normal) const override;
+
+  using DarcyBase::evalBouMx;
+  //! \brief Evaluates the integrand at a boundary point (for mixed/low-order).
+  //! \param elmInt The local integral object to receive the contributions
+  //! \param[in] fe Mixed finite element data of current integration point
+  //! \param[in] time Parameters for nonlinear and time-dependent simulations
+  //! \param[in] X Cartesian coordinates of current integration point
+  //! \param[in] normal Boundary normal vector at current integration point
+  bool evalBouMx(LocalIntegral& elmInt, const MxFiniteElement& fe,
+                 const Vec3& X, const Vec3& normal) const override;
 
   using DarcyBase::finalizeElement;
   //! \brief Finalizes the element quantities after the numerical integration.
