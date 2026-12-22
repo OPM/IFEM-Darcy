@@ -180,6 +180,13 @@ bool DarcyAdvection::evalInt (LocalIntegral& elmInt, const FiniteElement& fe,
 }
 
 
+bool DarcyAdvection::evalIntMx (LocalIntegral& A, const MxFiniteElement& fe,
+                                const TimeDomain& time, const Vec3& X) const
+{
+  return this->evalInt(A,fe,time,X);
+}
+
+
 bool DarcyAdvection::evalBou (LocalIntegral& elmInt, const FiniteElement& fe,
                               const Vec3& X, const Vec3& normal) const
 {
@@ -204,6 +211,13 @@ bool DarcyAdvection::evalBou (LocalIntegral& elmInt, const FiniteElement& fe,
   }
 
   return true;
+}
+
+
+bool DarcyAdvection::evalBouMx (LocalIntegral& elmInt, const MxFiniteElement& fe,
+                                const Vec3& X, const Vec3& normal) const
+{
+  return this->evalBou(elmInt,fe,X,normal);
 }
 
 

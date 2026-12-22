@@ -35,6 +35,7 @@ public:
   bool tracer = false; //!< Include a tracer field
   bool scheduled = false; //!< Update pressure on a schedule, separate adv. step
   bool usePiola = false; //!< Apply Piola mapping to a div-compatible flux
+  bool useLoworderAD = false; //!< Use low-order basis for advection solver
   bool useAL = false; //!< Use the Augmented Lagrange approach
   unsigned char mixed = 0; //!< Use a mixed formulation if &gt; 0
   DCY::AdaptationNorm adNorm = DCY::NO_ADAP; //!< Norm for mesh adaptation

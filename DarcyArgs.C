@@ -54,6 +54,8 @@ bool DarcyArgs::parseArg (const char* argv)
     mixed = ASMmxBase::Type = ASMmxBase::DIV_COMPATIBLE;
   else if (strcasecmp(argv, "-piola") == 0)
     usePiola = true;
+  else if (strcmp(argv, "-loworderAD") == 0)
+    useLoworderAD = true;
   else if (strcmp(argv, "-mixed1") == 0)
     mixed = 1;
   else if (strcmp(argv, "-mixed") == 0)

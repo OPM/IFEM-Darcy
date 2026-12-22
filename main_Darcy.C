@@ -150,8 +150,18 @@ int runCoupledSimulator (char* infile, const DarcyArgs& args)
 
   utl::profiler->start("Model input");
 
-  if (!darcy.read(infile) || !dcadv.read(infile) ||
-      !schedule.read(infile) || !solver.read(infile))
+  if (!darcy.read(infile))
+    return 1;
+
+  ASMmxBase::MixedType ourType = ASMmxBase::Type;
+  if (args.useLoworderAD)
+    ASMmxBase::Type = ASMmxBase::LOWER_ORDER;
+  if (!dcadv.read(infile))
+    return 1;
+  if (args.useLoworderAD)
+    ASMmxBase::Type = ourType;
+
+  if (!schedule.read(infile) || !solver.read(infile))
     return 1;
 
   if (torder > 0 && args.stopTime > 0.0)
@@ -159,8 +169,15 @@ int runCoupledSimulator (char* infile, const DarcyArgs& args)
 
   utl::profiler->stop("Model input");
 
-  if (!darcy.preprocess() || ! dcadv.preprocess())
+  if (!darcy.preprocess())
     return 2;
+
+  if (args.useLoworderAD)
+    ASMmxBase::Type = ASMmxBase::LOWER_ORDER;
+  if (!dcadv.preprocess())
+    return 2;
+  if (args.useLoworderAD)
+    ASMmxBase::Type = ourType;
 
   darcy.init();
   dcadv.init();
@@ -258,6 +275,7 @@ int runSimulator1 (char* infile, const DarcyArgs& args)
   \arg -adap : Use adaptive simulation driver with LR-splines discretization
   \arg -compatible : Use a div-compatible mixed basis
   \arg -piola : Apply Piola mapping to the div-compatible flux basis
+  \arg -loworderAD : Use p-1 order basis for tracer concentration field
 */
 
 int main (int argc, char** argv)
